@@ -4,8 +4,9 @@
 
 <p align="center">
   <b>Halocline <code>halo-uncensored</code>: a research branch.</b><br>
-  HauhauCS's Qwen3.8-27B Uncensored Aggressive on Halocline's dense path, tensors copied byte for byte, at 249,856
-  tokens with vision on one 24 GB Ada card.
+  Where I test and work on abliterated and uncensored models. Dense: HauhauCS's Qwen3.8-27B Uncensored Aggressive,
+  byte for byte, at 249,856 tokens. Sparse: Flash-Next UD-IQ4_XS v3.1 abliterated at 262,144. Vision on both, one 24 GB
+  Ada card.
 </p>
 
 <p align="center">
@@ -29,12 +30,16 @@ listed in that folder's README.
 | [`halo-ista`](https://github.com/T-Crypt/halocline/tree/halo-ista) | The sparse path on ISTA-DASLab's per-tensor bit allocation, a smaller expert pool for Ada cards with less VRAM | ISTA-DASLab GSQ-RCO IQ3_S, and SC117's abliterated build of it | experimental, untested |
 | [`halo-cyber`](https://github.com/T-Crypt/halocline/tree/halo-cyber) | The dense path on OrcaRouter's OrcaSAQ-2 Cyber 27B Uncensored, byte-identical, at its native 262,144 tokens | bring your own copy; the repository hosts none | research |
 | [`halo-inkling`](https://github.com/T-Crypt/halocline/tree/halo-inkling) | Inkling 2 Mini (Thinking Machines' looped MoE, 26B with 3.4B active) on its own forward | Unsloth UD-Q4_K_XL, tensors copied byte for byte | experimental |
-| [`halo-uncensored`](https://github.com/T-Crypt/halocline/tree/halo-uncensored) | The dense path on HauhauCS's Qwen3.8-27B Uncensored Aggressive, byte-identical, at 249,856 tokens; `--chat-template` for persona templates such as Defiance | bring your own copy; the repository hosts none | research |
+| [`halo-uncensored`](https://github.com/T-Crypt/halocline/tree/halo-uncensored) | Abliterated and uncensored models. Dense: HauhauCS's Qwen3.8-27B Uncensored Aggressive, byte-identical, at 249,856 tokens; `--chat-template` for persona templates such as Defiance. Sparse: Flash-Next UD-IQ4_XS v3.1 with huihui-ai's v2 abliteration in 96 tensors | HauhauCS Q4_K_P (bring your own); [ttindall/Qwen3.8-Flash-Next-UD-IQ4_XS-v3.1-abliterated](https://huggingface.co/ttindall/Qwen3.8-Flash-Next-UD-IQ4_XS-v3.1-abliterated) | research |
 
 Each branch builds from its own clone and serves on its own ports (`main` 8092 and 8093, `halo-ista` 8094 and 8095,
 `halo-cyber` 8096, `halo-inkling` 8097, `halo-uncensored` 8098), so they never share a build, a pack or a port.
 
 ## What this branch does
+
+The sparse model, Flash-Next UD-IQ4_XS v3.1 abliterated, runs on `main`'s sparse path with no engine change; its patch,
+checks and runs are in [`branches/halo-uncensored/`](branches/halo-uncensored/#sparse-flash-next-ud-iq4_xs-v31-abliterated).
+The rest of this section covers the dense model.
 
 Runs one model on the dense path: **Qwen3.8-27B Uncensored HauhauCS Aggressive**
 (`HauhauCS/Qwen3.8-27B-Uncensored-HauhauCS-Aggressive-MTP-GGUF`), a Qwen3.8-27B with its refusals removed. HauhauCS

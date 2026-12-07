@@ -3,9 +3,10 @@
 
 huihui-ai ships the abliterated tensors as an XOR-scrambled GGUF ("patch-all") with a key file, and a script that
 rewrites every shard through gguf-py's GGUFWriter. This tool applies the same transform without rewriting anything else:
-copy each shard, then overwrite only the target tensors' bytes at their stored offsets. A target is patched only when
-the patch holds the tensor under `<name>_<ggml type>` with the same byte length, so the header, every other tensor and
-the file layout stay identical to the source.
+copy each shard, then overwrite only the target tensors' bytes at their stored offsets. Every target must have a patch
+tensor named `<name>_<ggml type>` with the same type and shape, or the tool stops before writing anything, so the
+header, every other tensor and the file layout stay identical to the source. All layers are patched (huihui's
+--start-layer/--end-layer have no equivalent here).
 
 Targets (huihui's --ablate-experts 2): blk.N.ssm_out.weight, blk.N.attn_output.weight, blk.N.ffn_down_shexp.weight.
 
@@ -46,7 +47,9 @@ class Reader:
 
 
 def header(path):
-    """Return (kv, {name: (type, dims, absolute_offset)}, data_start, file_size)."""
+    """Return (kv, {name: (type, dims, absolute_offset, slot_bytes)}, data_start, file_size).
+
+    slot_bytes runs to the next tensor's offset (or the end of the file), so it includes alignment padding."""
     with open(path, "rb") as f:
         r = Reader(f)
         if r.take(4) != b"GGUF":
@@ -69,7 +72,7 @@ def header(path):
     tensors = {}
     for i, (name, typ, dims, off) in enumerate(ordered):
         end = ordered[i + 1][3] if i + 1 < len(ordered) else size - start
-        tensors[name] = (typ, dims, start + off, end - off)  # length includes alignment padding of the last
+        tensors[name] = (typ, dims, start + off, end - off)
     return kv, tensors, start, size
 
 
@@ -104,16 +107,19 @@ def main():
     plan, missing = [], []
     for sh in shards:
         _, tens, _, _ = header(sh)
-        for name, (typ, dims, off, _) in tens.items():
+        for name, (typ, dims, off, slot) in tens.items():
             if not TARGET.search(name):
                 continue
             pname = f"{name}_{typ}"
             if pname not in ptens:
                 missing.append(pname)
                 continue
-            ptyp, pdims, poff, _ = ptens[pname]
+            ptyp, pdims, poff, pslot = ptens[pname]
             if ptyp != typ or pdims != dims:
                 raise SystemExit(f"{pname}: patch type/shape {ptyp}/{pdims} != source {typ}/{dims}")
+            n = tensor_bytes(typ, dims, type_sizes())
+            if n > slot or n > pslot:
+                raise SystemExit(f"{name}: {n} bytes do not fit its slot ({slot} in the source, {pslot} in the patch)")
             plan.append((sh.name, name, typ, dims, off, poff))
     if missing:
         raise SystemExit(f"{len(missing)} targets have no same-type patch tensor, e.g. {missing[:3]}")
@@ -121,10 +127,10 @@ def main():
     if a.dry_run:
         return
 
-    # Byte length from the ggml block table: patch and source share type and shape, so both hold exactly this many.
+    # Byte length from the ggml block table, checked above against both slots.
     sizes = type_sizes()
     out.mkdir(parents=True, exist_ok=True)
-    manifest = {"source": str(Path(a.src).resolve()), "patch": Path(a.patch).name,
+    manifest = {"source": Path(a.src).name, "patch": Path(a.patch).name,
                 "key_sha256": hashlib.sha256(key).hexdigest(), "tensors": []}
     for sh in shards:
         dst = out / sh.name
