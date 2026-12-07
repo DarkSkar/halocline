@@ -1,0 +1,19 @@
+{
+ "needle_tokens": 201925,
+ "wall_s": 51.1,
+ "answer": "48213",
+ "found": true,
+ "timings": {
+  "cache_n": 0,
+  "prompt_n": 201925,
+  "prompt_ms": 50974.1,
+  "prompt_per_token_ms": 0.252,
+  "prompt_per_second": 3961.3,
+  "predicted_n": 6,
+  "predicted_ms": 131.8,
+  "predicted_per_token_ms": 21.967,
+  "predicted_per_second": 45.5,
+  "draft_n": 9,
+  "draft_n_accepted": 7
+ }
+}

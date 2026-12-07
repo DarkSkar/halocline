@@ -9,6 +9,22 @@ This branch's own files. `main` never writes here, so a merge from `main` cannot
 | [`evals/2026-11-22/gate/`](evals/2026-11-22/gate/) | KLD and dNLL against HauhauCS's Q8_K_P, short and at 65K and 140K |
 | [`evals/2026-11-22/fit/`](evals/2026-11-22/fit/) | The context the card fits, the needle and the images at 249,856 |
 | [`evals/2026-11-22/bar/`](evals/2026-11-22/bar/) | Speed and tool calls against NInfer on the same weights |
+| [`tools/patch_inplace.py`](tools/patch_inplace.py) | Applies huihui-ai's Flash-Next abliteration patch to Unsloth GGUF shards in place: only the target tensors' bytes change |
+| [`tools/verify_patch.py`](tools/verify_patch.py) | Checks a patched copy against its source: every differing byte inside a patched tensor |
+| [`evals/2026-12-06/qfn-abliterated/`](evals/2026-12-06/qfn-abliterated/) | Flash-Next UD-IQ4_XS v3.1 abliterated (sparse path): the patch checks, load, vision, tool calls, needle to 202K, refusals against stock |
+
+## Sparse: Flash-Next UD-IQ4_XS v3.1 abliterated
+
+Unsloth's UD-IQ4_XS v3.1 with huihui-ai's v2 abliteration in 96 tensors (`ssm_out`, `attn_output`,
+`ffn_down_shexp`), each in the type Unsloth stored; the other 1,128 tensors are Unsloth's bytes. It runs on `main`'s
+sparse path with no engine change. Weights:
+[ttindall/Qwen3.8-Flash-Next-UD-IQ4_XS-v3.1-abliterated](https://huggingface.co/ttindall/Qwen3.8-Flash-Next-UD-IQ4_XS-v3.1-abliterated).
+Pack it with the drafter and projector from a Flash-Next pack:
+
+```sh
+python tools/convert/convert.py --gguf Qwen3.8-Flash-Next-UD-IQ4_XS-v3.1-abliterated-00001-of-00004.gguf \
+    --sections-from QFN-UD-IQ4_XS.halo --compat-bf16 --out QFN-UD-IQ4_XS-abliterated.halo
+```
 
 ## Engine changes against `main`
 
