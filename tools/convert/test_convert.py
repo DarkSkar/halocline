@@ -274,6 +274,22 @@ class ConvertTest(unittest.TestCase):
         self.assertFalse((self.t / "out.halo").exists())
         self.assertFalse((self.t / "out.halo.partial").exists())
 
+    def test_ple_reader_types_mirror_ngram_cpp(self):
+        # Anti-drift: convert.PLE_READER_TYPES must equal the strcmp(t->type_name(), "...")
+        # branches in ngram.cpp's PleFormat reader. When the reader takes a new type
+        # (e.g. Q5_1, #58) this fails until PLE_READER_TYPES is updated, so a converted
+        # pack never carries a PLE table the reader would reject at serve time.
+        import re
+        ngram = (Path(__file__).resolve().parents[2]
+                 / "src" / "models" / "qwen4exp" / "kernels" / "ngram.cpp")
+        src = ngram.read_text(encoding="utf-8")
+        found = re.findall(r'strcmp\(\s*t->type_name\(\)\s*,\s*"([A-Za-z0-9_]+)"\s*\)', src)
+        self.assertTrue(found, "no strcmp(t->type_name(), ...) branches found in ngram.cpp")
+        self.assertEqual(
+            set(found), set(convert.PLE_READER_TYPES),
+            f"ngram.cpp reader takes {sorted(set(found))} but convert.PLE_READER_TYPES = "
+            f"{sorted(convert.PLE_READER_TYPES)}")
+
     def test_draft_vocab_needs_the_drafter(self):
         (self.t / "dv.bin").write_bytes(np.array([0, 1], dtype="<i4").tobytes())
         with self.assertRaises(SystemExit):

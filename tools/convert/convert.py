@@ -234,8 +234,7 @@ def check_ple_type(tensors) -> None:
     for name, _src, _off, _size, t in tensors:
         if name == "per_layer_token_embd.weight" and t.type_name not in PLE_READER_TYPES:
             die(f"per_layer_token_embd.weight is {t.type_name}, not {', '.join(PLE_READER_TYPES)}; "
-                f"the PLE table reader takes only those, and the pack would be written in full before "
-                f"failing at serve time")
+                f"the PLE table reader does not take it; convert the table to one of those types")
 
 
 # ------------------------------------------------------------------ the conversion
