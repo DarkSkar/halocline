@@ -52,11 +52,15 @@ before any work reached the GPU. The stall-time dump:
     memory: 0 MiB in swap, 58217 MiB RAM available
 
 Not resource exhaustion (58 GiB RAM free, 0 swap, 0 threads in D, 8624 MiB VRAM
-free) and **not the Q5_1 reader**: the stall happened before any layer/token was
-served, so the PLE reader — which reads Q5_1 rows during decode — was never invoked.
-The same patched binary served the request fine on the restart (`hit=77.5%`) and
-through the overnight run (99.5-100 % hit). The `mlock failed` / `only 0 MiB free`
-warnings appear on **both** the stalled and the successful start: context, not cause.
+free), and not the Q5_1 reader either — though the stall dump alone cannot clear the
+reader, because the prompt path touches PLE rows too (`ngram.cpp`: "the prompt path
+uses `gather_rows`") and with `--ple-io ram` that read runs on the host. What clears
+it is determinism: the Q5_1 decode is bit-exact with ggml, and the same patched
+binary served the same request fine after the restart (`hit=77.5%`), on the
+2026-12-10 cold start (`hit=99.0%`), and through the overnight run (99.5-100 % hit).
+A reader that stalls the first request would stall every time. The `mlock failed` /
+`only 0 MiB free` warnings appear on **both** the stalled and the successful start:
+context, not cause.
 
 **Cold re-probe (2026-12-10, GPU free):** the first request completed with no stall
 and no restart —
