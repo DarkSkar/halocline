@@ -48,12 +48,13 @@ class ConvertTest(unittest.TestCase):
         self.embd = rng.standard_normal((5, 8)).astype(np.float32)
         self.conv = rng.standard_normal((2, 4)).astype(np.float32)
         self.ple = rng.standard_normal((2, 6)).astype(np.float32)
+        self.ple_bf16 = (self.ple.view(np.uint32) >> 16).astype("<u2").tobytes()
         self.q2 = rng.standard_normal((2, 64)).astype(np.float32)
         self.hc_down = small_ints(rng, (64, 2)) / 4         # GGUF order: ne0 (columns) first
         self.hc_up = small_ints(rng, (32, 64)) / 8
         self.experts = {}
         g.add_f32("token_embd.weight", self.embd)
-        g.add_f32("per_layer_token_embd.weight", self.ple)
+        g.add_raw("per_layer_token_embd.weight", list(self.ple.shape), "BF16", self.ple_bf16)
         for l in range(N_LAYERS):
             g.add_f32(f"blk.{l}.ffn_gate_inp.weight", self.router)
             g.add_f32(f"blk.{l}.attn_q.weight", self.attn)
@@ -169,10 +170,14 @@ class ConvertTest(unittest.TestCase):
         self.assertIn("per_layer_token_embd.weight", tens)
         self.assertEqual(tens["token_embd.weight"]["offset"], 0)
         gg = m.read("gguf")
-        for name, arr in (("token_embd.weight", self.embd), ("per_layer_token_embd.weight", self.ple)):
-            o = tens[name]["offset"]
-            self.assertEqual(gg[o:o + arr.nbytes], arr.astype("<f4").tobytes(), name)
-            self.assertEqual(o % 4096, 0)
+        o = tens["token_embd.weight"]["offset"]
+        self.assertEqual(gg[o:o + self.embd.nbytes], self.embd.astype("<f4").tobytes())
+        self.assertEqual(o % 4096, 0)
+        # the PLE table is stored as BF16 (a type the reader takes), byte for byte
+        o = tens["per_layer_token_embd.weight"]["offset"]
+        self.assertEqual(gg[o:o + len(self.ple_bf16)], self.ple_bf16)
+        self.assertEqual(o % 4096, 0)
+        self.assertEqual(tens["per_layer_token_embd.weight"]["type"], "BF16")
         self.assertEqual(tens["blk.0.attn_gate.weight"]["type"], "Q2_0")
         self.assertEqual(meta["vision"]["mmproj"], "vision/mmproj")
         self.assertEqual(meta["sources"][0]["size"], self.gguf.stat().st_size)
@@ -256,6 +261,19 @@ class ConvertTest(unittest.TestCase):
         self.assertFalse((self.t / "out.halo").exists())
         self.assertFalse((self.t / "out.halo.partial").exists())
 
+    def test_ple_table_type_refused(self):
+        # issue #57 option 3: a PLE table type the reader does not take dies at convert time, naming
+        # the type, before a whole pack is written for nothing
+        g = GGUFWriter()
+        g.add("general.architecture", "qwen")
+        g.add_f32("per_layer_token_embd.weight", self.ple)   # F32: the reader takes IQ4_NL, Q5_0, Q8_0 or BF16
+        path = g.write(self.t / "bad-ple.gguf")
+        with self.assertRaises(SystemExit) as cm:
+            convert.convert(self.args(gguf=[str(path)]))
+        self.assertIn("per_layer_token_embd.weight is F32", str(cm.exception))
+        self.assertFalse((self.t / "out.halo").exists())
+        self.assertFalse((self.t / "out.halo.partial").exists())
+
     def test_draft_vocab_needs_the_drafter(self):
         (self.t / "dv.bin").write_bytes(np.array([0, 1], dtype="<i4").tobytes())
         with self.assertRaises(SystemExit):
@@ -271,7 +289,7 @@ class ConvertTest(unittest.TestCase):
         g.add("qwen.block_count", len(gu_types), "u32")
         g.add("tokenizer.ggml.tokens", TOKENS)
         g.add_f32("token_embd.weight", self.embd)
-        g.add_f32("per_layer_token_embd.weight", self.ple)
+        g.add_raw("per_layer_token_embd.weight", list(self.ple.shape), "BF16", self.ple_bf16)
         raw = {}
         for l, gt in enumerate(gu_types):
             g.add_f32(f"blk.{l}.ffn_gate_inp.weight", self.router)
@@ -306,7 +324,7 @@ class ConvertTest(unittest.TestCase):
         g.add("qwen.block_count", 2, "u32")
         g.add("tokenizer.ggml.tokens", TOKENS)
         g.add_f32("token_embd.weight", self.embd)
-        g.add_f32("per_layer_token_embd.weight", self.ple)
+        g.add_raw("per_layer_token_embd.weight", list(self.ple.shape), "BF16", self.ple_bf16)
         raw = {}
         for l, (gt, ut) in enumerate((("Q5_K", "Q5_K"), ("Q5_K", "Q6_K"))):
             g.add_f32(f"blk.{l}.ffn_gate_inp.weight", self.router)
