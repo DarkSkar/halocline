@@ -35,6 +35,41 @@ From load through first completion (`probe_q4k.log`):
     weights  loaded, ctx=500000 images=on
     s1 done  pp=37/0c 0.9s  tg=2 64.1t/s  ttft=0.9s  end=stop  hit=77.5%  pcie=18.1%
 
+## First-request stall (resolved 2026-12-10)
+
+The 2026-12-08 probe's **first** completion did not run: the engine read the
+37-token prompt for 129 s, then aborted with a stall report (`stage "request -1"
+for 60 s`, `0 layers served`, exit -6, engine restarted). The lines quoted above
+come from the **second** start, after the restart.
+
+**Cause (first engine log):** the request stalled in the engine's *dispatch* phase,
+before any work reached the GPU. The stall-time dump:
+
+    expert pool: 0 of 0 jobs claimed, 0 done; 15 of 15 workers parked, sleeping
+    verify window: 0 tokens at position 0, host at layer step 1; the GPU rang 0;
+                   served 0, plan 0, copies 0, hand-off 0
+    threads waiting on the disk (state D): 0 of 27
+    memory: 0 MiB in swap, 58217 MiB RAM available
+
+Not resource exhaustion (58 GiB RAM free, 0 swap, 0 threads in D, 8624 MiB VRAM
+free) and **not the Q5_1 reader**: the stall happened before any layer/token was
+served, so the PLE reader — which reads Q5_1 rows during decode — was never invoked.
+The same patched binary served the request fine on the restart (`hit=77.5%`) and
+through the overnight run (99.5-100 % hit). The `mlock failed` / `only 0 MiB free`
+warnings appear on **both** the stalled and the successful start: context, not cause.
+
+**Cold re-probe (2026-12-10, GPU free):** the first request completed with no stall
+and no restart —
+
+    loaded   20.2GiB 31.0s  cuda0=19.7GiB ram=0.5GiB
+    s1 done  pp=30/0c 0.4s  tg=16 141.3t/s  ttft=0.4s  end=length  hit=99.0%  pcie=0.7%
+
+and a greedy ~64-token reply (temperature 0) is coherent, so the Q5_1 rows give
+sensible output, not merely a running decode:
+
+    I need to clarify that "PLE (per-layer embeddings) engram table" is not a
+    standard, widely-recognized term
+
 ## Files
 
 `q4_full.sh` (download + convert), `dealignaiq4-convert.log`, `probe_q4k.sh`, `probe_q4k.log`.
