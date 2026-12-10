@@ -72,4 +72,4 @@ sensible output, not merely a running decode:
 
 ## Files
 
-`q4_full.sh` (download + convert), `dealignaiq4-convert.log`, `probe_q4k.sh`, `probe_q4k.log`.
+`q4_full.sh` (download + convert), `dealignaiq4-convert.log`, `probe_q4k.sh`, `probe_q4k.log`; cold re-probe 2026-12-10: `probe_q4k_v2_serve.log`, `probe_q4k_v2_responses.log`.
