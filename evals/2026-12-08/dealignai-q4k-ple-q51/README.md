@@ -3,8 +3,8 @@
 The 2026-12-08 dealign.ai `Q4_K_M` pack (`dealignai/Qwen4-35B-A3B-UNCENSORED-GGUF`, downloaded
 37,449,203,072 B with size check) stores its PLE engram table as **Q5_1**, a row format the reader
 rejected before this branch (issue #57).  This is the load-and-generate check on one RTX 4090
-(WSL2, CUDA 13.5 toolkit).  The KLD gate was not re-run: the table format does not change the
-routed-expert quants it compares.
+(WSL2, CUDA 13.5 toolkit).  The KLD gate was not re-run: the Q5_1 decode is a bit-for-bit match with ggml's
+`dequantize_row_q5_1`, so the PLE rows cannot shift the output distribution the KLD compares.
 
 ## Convert
 
