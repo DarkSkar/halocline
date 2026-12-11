@@ -227,7 +227,7 @@ def source_tensors(model: S.SourceModel, own_sections=()):
 # per_layer_token_embd.weight. The GGUF path copies the table as stored, so a type outside this set is
 # written into the whole pack and only dies at serve time -- this check fails fast at convert time
 # instead, naming the type (issue #57, option 3).
-PLE_READER_TYPES = ("IQ4_NL", "Q5_0", "Q8_0", "BF16")
+PLE_READER_TYPES = ("IQ4_NL", "Q5_0", "Q8_0", "Q5_1", "BF16")
 
 
 def check_ple_type(tensors) -> None:
